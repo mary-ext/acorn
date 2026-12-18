@@ -72,13 +72,7 @@ unsafe extern "C" fn epoll_wait(epoll: c_int, events: *mut epoll_event, most: c_
 	type EpollWait = unsafe extern "C" fn(c_int, *mut epoll_event, c_int, c_int) -> c_int;
 	static REAL: AtomicUsize = AtomicUsize::new(0);
 
-	let mut real = REAL.load(Ordering::Relaxed);
-	if real == 0 {
-		// SAFETY: a C string. the next library's is libc's, or another that stands in for it in turn
-		real = unsafe { libc::dlsym(libc::RTLD_NEXT, c"epoll_wait".as_ptr()) } as usize;
-		assert!(real != 0, "libc has no epoll_wait");
-		REAL.store(real, Ordering::Relaxed);
-	}
+	let real = super::next_symbol(c"epoll_wait", &REAL).expect("libc has no epoll_wait");
 	// SAFETY: it's libc's `epoll_wait`
 	let real = unsafe { std::mem::transmute::<usize, EpollWait>(real) };
 

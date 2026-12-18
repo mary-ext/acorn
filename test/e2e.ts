@@ -409,6 +409,47 @@ assert.ok(performance.now() - start > 1_000, 'two requests as one account should
 
 // #endregion
 
+// #region restarting
+
+// Phoenix restarts via a waiter process that spawns the next Phoenix; acorn must pass through the waiter and claim
+// only the new client
+if (process.platform === 'linux') {
+	const sockets = () => fs.readdirSync(`${XDG_RUNTIME_DIR}/acorn`).filter((name) => name.endsWith('.sock'));
+	const before = sockets();
+	const ui = openUi();
+	await ui.click({ role: 'button', name: 'User Settings' });
+	await ui.focus({ role: 'link', name: 'Voice & Video' });
+	await ui.press('Return');
+	await ui.click({ role: 'button', name: 'Show Diagnostic Settings' });
+	// toggling Debug Logging prompts to restart
+	await ui.click({ role: 'toggle button', name: 'Debug Logging' });
+	await ui.click({ role: 'button', id: 'dialog-confirm' });
+	ui.close();
+
+	const started = new Set<string>();
+	const collect = () => {
+		for (const socket of sockets().filter((name) => !before.includes(name))) {
+			started.add(socket);
+		}
+		return started.size > 0;
+	};
+	await until('the restarted client to run acorn', collect, 60_000);
+	await until(
+		'both accounts to connect again',
+		async () => (await discord.isConnected('me')) && (await discord.isConnected('alt')),
+	);
+	await until('both accounts in list_instances after the restart', async () => {
+		instances = last = await read('list_instances');
+		return instances.includes(seed.ME) && instances.includes(seed.ALT);
+	});
+	collect();
+	assert.equal(started.size, 1, `only the restarted client should run acorn, but ${[...started]} did`);
+	assert.match(await read('list_guilds'), new RegExp(seed.GUILD));
+	assert.ok((await read('get_messages', { channelId: seed.GENERAL })).includes(seed.id(9001)));
+}
+
+// #endregion
+
 await server.end();
 console.log('ok');
 process.exit(0);

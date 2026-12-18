@@ -64,6 +64,15 @@ export interface Ui {
 	 */
 	text(want: Want, timeout?: number): Promise<string>;
 	/**
+	 * waits for a node matching `want` and moves keyboard focus to it (for off-screen controls that `click`
+	 * doesn't reach; press `Return` to activate).
+	 *
+	 * @param want node filter
+	 * @param timeout maximum wait in milliseconds
+	 * @throws if no matching node appears before `timeout`
+	 */
+	focus(want: Want, timeout?: number): Promise<void>;
+	/**
 	 * types unshifted characters through libei into the focused widget (an open channel's composer accepts
 	 * input without being clicked).
 	 *
@@ -150,6 +159,9 @@ export const openUi = (): Ui => {
 		has: async (want) => search(await ui.tree(), want) !== undefined,
 		async click(want, timeout = 10_000) {
 			await until(want, timeout, () => ask({ action: 'click', want }));
+		},
+		async focus(want, timeout = 10_000) {
+			await until(want, timeout, () => ask({ action: 'focus', want }));
 		},
 		text: (want, timeout = 10_000) =>
 			until(want, timeout, async () => {

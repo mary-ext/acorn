@@ -84,3 +84,7 @@ to run beside other preloaded mods that hook the same tables or vtables (see `cl
 - remove only acorn's library from the preload env var (`LD_PRELOAD` on Linux,
   `DYLD_INSERT_LIBRARIES` on macOS) on init, and preserve existing preload entries in
   `acorn install` / `acorn uninstall`
+- on Linux, restore `LD_PRELOAD` (preserving other mods' entries and order) only when Phoenix spawns
+  a restart waiter (`discord-phoenix` passed our PID, or `DISCORD_LAUNCHER_PATH`) via `posix_spawn`
+  / `posix_spawnp`. a `discord-phoenix` waiter gets `ACORN_WAITER=1` so it skips claiming and leaves
+  `LD_PRELOAD` intact for the next Phoenix

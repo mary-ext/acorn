@@ -125,6 +125,8 @@ def run(request):
         return None
     if action == "click":
         return node.do_action(0)
+    if action == "focus":
+        return node.grab_focus()
     if action == "text":
         return Atspi.Text.get_text(node, 0, -1)
     raise ValueError(action)

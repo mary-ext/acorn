@@ -126,10 +126,16 @@ verified against Stable (2.0.101321) and Canary (2.0.101605–2.0.101718) binari
   from `Info.plist` (`MallocNanoZone`, `MallocSpaceEfficient`, `MallocAggressiveMadvise`,
   `MallocMaxMagazines`) are set; `libacorn.dylib` waits for the final image before stripping itself
   from `DYLD_INSERT_LIBRARIES` so `arm64e` child processes aren't killed by dyld.
-- on self-restart/update, Phoenix spawns a `--phoenix-linux-relaunch` / `--phoenix-mac-relaunch`
-  helper (or invokes `DISCORD_LAUNCHER_PATH`) that waits for the exiting PID and starts the new
-  build. because `libacorn` removes itself from the preload env var at init, self-restarts drop
-  acorn; surviving updates would require wrapping `posix_spawnp` / `pidfd_spawnp` / `execvp`.
+- **Linux restarts:** Ctrl+R and restart-requiring settings log
+  `restart: starting this app's own executable` and `posix_spawnp`
+  `discord-phoenix --phoenix-linux-relaunch <pid> <exe> 0` with an explicit `envp`. the helper waits
+  for `<pid>` to exit, then `posix_spawnp`s `<exe>` with no arguments. Phoenix also spawns itself
+  for non-restart helpers (`/proc/self/exe --gst-vulkan-probe`), so `libacorn.so` matches both the
+  Phoenix executable and the parent PID in `argv`. the updater's restart
+  (`updater: restarting into the update`) hasn't been traced; its strings reference both the
+  relaunch helper and `DISCORD_LAUNCHER_PATH`.
+- **macOS restarts:** `--phoenix-mac-relaunch` hasn't been traced yet, and `libacorn.dylib` doesn't
+  follow self-restarts.
 
 ## sandbox and protocol quirks
 
@@ -151,4 +157,5 @@ facts needed by `mock/` and `test/`:
 - UI automation: Phoenix exposes an AccessKit tree over AT-SPI once `org.a11y.Status.IsEnabled` is
   `true` on D-Bus, with stable IDs (`chat-composer`, `rail-guild`, etc.). AT-SPI clicks work, but
   setting composer text is a no-op despite reporting success — typing requires real key events
-  (`libei`).
+  (`libei`). gamescope drops modifier keys on `libei` Wayland input (e.g. Shift+k types `k`), so
+  `e2e.ts` triggers a restart via Settings → Voice & Video → Diagnostic Settings → Debug Logging.

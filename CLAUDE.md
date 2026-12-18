@@ -57,8 +57,9 @@ the goals, in order:
   uses X11 for that reason.
 - to look for memory errors, run `e2e` with `MALLOC_CHECK_=3 MALLOC_PERTURB_=165` and
   `/usr/lib/libc_malloc_debug.so.0` before `libacorn.so` in `LD_PRELOAD`, in `test/inside.sh`.
-- `libacorn.so` exports `epoll_wait` on Linux (finding libc's with `dlsym(RTLD_NEXT)`);
-  `libacorn.dylib` interposes `_kevent` on macOS via `__DATA_CONST,__interpose`.
+- `libacorn.so` exports `epoll_wait`, `posix_spawn`, and `posix_spawnp` on Linux (finding libc's
+  with `dlsym(RTLD_NEXT)`); `libacorn.dylib` interposes `_kevent` on macOS via
+  `__DATA_CONST,__interpose`.
 - on macOS, `test/sandbox.sh` runs headlessly by default (suppressing notifications, Dock/tray
   icons, focus stealing, and visible windows); pass `WINDOW=1` to show the window.
 

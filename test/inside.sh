@@ -33,8 +33,9 @@ preload=/libacorn.so
 if [ -e /also.so ]; then
 	if [ -n "${ALSO_FIRST:-}" ]; then preload=/also.so:$preload; else preload=$preload:/also.so; fi
 fi
-gamescope "${backend[@]}" "${display[@]}" -W 1280 -H 800 -- \
-	env ${X11:+-u WAYLAND_DISPLAY} LD_PRELOAD=$preload /phoenix/bin/discord-phoenix > "$CLIENT_LOG" 2>&1 &
+# keep gamescope alive when Phoenix exits during a restart
+gamescope "${backend[@]}" "${display[@]}" -W 1280 -H 800 -- sh -c 'env "$@"; exec sleep infinity' sh \
+	${X11:+-u WAYLAND_DISPLAY} LD_PRELOAD=$preload /phoenix/bin/discord-phoenix > "$CLIENT_LOG" 2>&1 &
 # where gamescope takes key presses from tests
 export LIBEI_SOCKET=gamescope-0-ei
 case $TEST in

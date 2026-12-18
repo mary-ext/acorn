@@ -29,29 +29,38 @@ pub use macos::*;
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub use unsupported::*;
 
-/// removes acorn's shared library from `var` so child processes don't inherit it.
+/// splits a preload env var into its non-empty library paths.
+#[cfg(unix)]
+pub(crate) fn preload_entries(value: &[u8], split: fn(u8) -> bool) -> impl Iterator<Item = &[u8]> {
+	value.split(move |&byte| split(byte)).filter(|path| !path.is_empty())
+}
+
+/// returns whether a preload entry refers to acorn's shared library.
+#[cfg(unix)]
+pub(crate) fn is_acorn_library(path: &[u8]) -> bool {
+	Path::new(OsStr::from_bytes(path)).file_name() == Some(OsStr::new(acorn_platform::LIBRARY_NAME))
+}
+
+/// removes acorn's shared library from `var` so child processes don't inherit it, returning its previous value.
 ///
 /// # Safety
 ///
 /// must be called while no other thread is running.
 #[cfg(unix)]
-pub(crate) unsafe fn leave_preload(var: &str, split: fn(u8) -> bool) {
-	let Some(preload) = env::var_os(var) else {
-		return;
-	};
-	let kept: Vec<_> = preload
-		.as_bytes()
-		.split(|&byte| split(byte))
-		.filter(|path| Path::new(OsStr::from_bytes(path)).file_name() != Some(OsStr::new(acorn_platform::LIBRARY_NAME)))
+pub(crate) unsafe fn leave_preload(var: &str, split: fn(u8) -> bool) -> Option<OsString> {
+	let preload = env::var_os(var)?;
+	let kept: Vec<_> = preload_entries(preload.as_bytes(), split)
+		.filter(|path| !is_acorn_library(path))
 		.collect();
 	// SAFETY: passed on to the caller
 	unsafe {
-		if kept.iter().all(|path| path.is_empty()) {
+		if kept.is_empty() {
 			env::remove_var(var);
 		} else {
 			env::set_var(var, OsString::from_vec(kept.join(&b':')));
 		}
 	}
+	Some(preload)
 }
 
 /// makes the read-only data pages covering `addrs` temporarily writable while running `write`, then restores
